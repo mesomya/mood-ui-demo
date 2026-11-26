@@ -1,0 +1,56 @@
+"use client";
+
+/**
+ * The official Mood recognition provider adapter. Rename this file to
+ * OfficialMoodProvider.tsx after following MODEL_SETUP.md, then switch the
+ * export in src/mood/index.tsx.
+ *
+ * This file is kept as .example so the project builds before the model
+ * download is in place.
+ */
+
+import { createContext, useContext, type ReactNode } from "react";
+import {
+  MoodProvider as KitMoodProvider,
+  useMood as useKitMood,
+} from "@/mood-recognition";
+import model from "@/mood-recognition/MoodRecognition.json";
+import type { FastKind, MoodContextValue } from "./types";
+
+const MoodContext = createContext<MoodContextValue | null>(null);
+
+function Bridge({ children }: { children: ReactNode }) {
+  const reading = useKitMood();
+
+  const value: MoodContextValue = {
+    mood: reading.mood,
+    reaction: reading.reaction,
+    score: reading.score,
+    fastKind: (reading.fastKind ?? null) as FastKind,
+    // The page-known signals are already handled by each scene. The kit's
+    // model adds the moment; it does not need these hints.
+    report: () => {},
+  };
+
+  return (
+    <MoodContext.Provider value={value}>
+      <div className="mood-scope">{children}</div>
+    </MoodContext.Provider>
+  );
+}
+
+export function OfficialMoodProvider({ children }: { children: ReactNode }) {
+  return (
+    <KitMoodProvider model={model}>
+      <Bridge>{children}</Bridge>
+    </KitMoodProvider>
+  );
+}
+
+export function useOfficialMood(): MoodContextValue {
+  const value = useContext(MoodContext);
+  if (!value) {
+    throw new Error("useMood must be used inside a MoodProvider");
+  }
+  return value;
+}

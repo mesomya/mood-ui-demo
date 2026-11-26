@@ -1,69 +1,113 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+import { MoodPill } from "@/components/MoodPill";
+import { MoodProvider, useMood } from "@/mood";
+import { scenes, type Scene, type SceneId } from "@/scenes";
+
+const DEFAULT_SCENE: SceneId = "locked-pay";
+
+function sceneFromHash(): SceneId | null {
+  const hash = window.location.hash.slice(1);
+  return scenes.some((scene) => scene.id === hash)
+    ? (hash as SceneId)
+    : null;
+}
+
+function SceneCaption({ scene }: { scene: Scene }) {
+  const { mood } = useMood();
+  const text =
+    mood && mood !== "away"
+      ? (scene.moodCaption?.[mood] ?? scene.caption)
+      : scene.caption;
+
+  return (
+    <p className="caption" data-mood-ignore key={text} aria-live="polite">
+      {text}
+    </p>
+  );
+}
 
 export default function Home() {
+  const [sceneId, setSceneId] = useState<SceneId>(DEFAULT_SCENE);
+
+  useEffect(() => {
+    const next = sceneFromHash();
+    if (next) {
+      // The URL hash is an external store; read it once after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSceneId(next);
+    }
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      const next = sceneFromHash();
+      if (next) setSceneId(next);
+    };
+
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+
+  const scene = scenes.find((item) => item.id === sceneId) ?? scenes[0];
+  const Scene = scene.Component;
+
+  const choose = (next: SceneId) => {
+    setSceneId(next);
+    window.history.replaceState(null, "", `#${next}`);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <header className="topbar" data-mood-ignore>
+        <div className="wordmark">
+          Mood UI<span>Use cases</span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <label className="picker">
+          <span className="sr-only">Choose a scene</span>
+          <select
+            value={sceneId}
+            onChange={(event) => choose(event.target.value as SceneId)}
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+            {scenes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.number} · {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
+
+      <main className="main">
+        <MoodProvider key={scene.id}>
+          <SceneCaption scene={scene} />
+
+          <section className="stage" aria-label={scene.label}>
+            <Scene />
+          </section>
+
+          <MoodPill />
+        </MoodProvider>
+
+        <footer className="footer" data-mood-ignore>
+          <span>
+            Mood recognition by{" "}
+            <a
+              href="https://libraries.dev/mood-recognition"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Jakub Antalik
+            </a>
+          </span>
+          <span className="footer-note">
+            The demo reads the pointer. Keyboard navigation works; the mood
+            signal needs a mouse or trackpad.
+          </span>
+        </footer>
       </main>
-    </div>
+    </>
   );
 }
